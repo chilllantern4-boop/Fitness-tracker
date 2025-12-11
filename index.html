@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    body { background:#111; color:white; font-family:Arial; padding:15px; }
+    .card { background:#1a1a1a; padding:12px; border-radius:10px; margin-bottom:12px; }
+    input,button { width:100%; padding:10px; border:none; border-radius:8px; margin-top:6px; }
+    button { background:#4caf50; color:white; font-weight:bold; }
+    .danger { background:#d63c3c !important; }
+    canvas { width:100%; max-height:280px; }
+    #barWrap { background:#333; height:15px; border-radius:8px; margin-top:10px; }
+    #bar { height:100%; background:#4caf50; width:0%; border-radius:8px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<h2>Tracker</h2>
+
+<div class="card">
+    <label>Goal Weight (kg)</label>
+    <input type="number" id="goalInput" step="0.1" value="70">
+    <div id="barWrap"><div id="bar"></div></div>
+</div>
+
+<div class="card">
+    <label>Date</label>
+    <input type="date" id="dateInput">
+
+    <label>Weight (kg)</label>
+    <input type="number" id="weightInput" step="0.1">
+
+    <label>Calories</label>
+    <input type="number" id="calInput">
+
+    <label>Protein (g)</label>
+    <input type="number" id="protInput">
+
+    <button id="saveBtn">Save</button>
+    <button id="clearBtn" class="danger">Clear All</button>
+</div>
+
+<div class="card">
+    <canvas id="chart"></canvas>
+</div>
+
+<script>
+    const KEY = "tracker_data";
+
+    function load() {
+        return JSON.parse(localStorage.getItem(KEY) || "[]")
+            .sort((a,b)=>new Date(a.date)-new Date(b.date));
+    }
+
+    function save(data) {
+        localStorage.setItem(KEY, JSON.stringify(data));
+    }
+
+    let chart;
+    const chartCanvas = document.getElementById("chart");
+
+    function updateGoalBar() {
+        const goal = parseFloat(document.getElementById("goalInput").value);
+        const data = load();
+        if (!data.length) return document.getElementById("bar").style.width = "0%";
+
+        const current = data[data.length - 1].weight;
+        let pct = (current / goal) * 100;
+        if (pct > 100) pct = 100;
+        document.getElementById("bar").style.width = pct + "%";
+    }
+
+    function drawChart() {
+        const entries = load();
+        const labels = entries.map(e => e.date);
+        const weights = entries.map(e => e.weight);
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(chartCanvas, {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Weight (kg)",
+                    data: weights,
+                    borderWidth: 2
+                }]
+            },
+            options: { responsive: true }
+        });
+
+        updateGoalBar();
+    }
+
+    document.getElementById("saveBtn").onclick = () => {
+        const date = document.getElementById("dateInput").value;
+        const weight = parseFloat(document.getElementById("weightInput").value);
+        const calories = parseInt(document.getElementById("calInput").value);
+        const protein = parseInt(document.getElementById("protInput").value);
+
+        if (!date || isNaN(weight)) return alert("Enter date & weight");
+
+        const data = load();
+        data.push({ date, weight, calories, protein });
+        save(data);
+
+        document.getElementById("weightInput").value = "";
+        document.getElementById("calInput").value = "";
+        document.getElementById("protInput").value = "";
+
+        drawChart();
+    };
+
+    document.getElementById("goalInput").oninput = updateGoalBar;
+
+    document.getElementById("clearBtn").onclick = () => {
+        if (confirm("Clear all saved data?")) {
+            localStorage.removeItem(KEY);
+            drawChart();
+        }
+    };
+
+    drawChart();
+</script>
+
+</body>
+</html>
